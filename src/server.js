@@ -1,9 +1,9 @@
 require('dotenv').config();
 const app = require('./app');
-const port = process.env.PORT || 5000;
-//fallback for port 5000
-if(!Number.isInteger(port)|| port < 1 || port > 65535){
-    console.error(`Invalid port number: ${port}. Falling back to default port 5000.`);
+const port = Number(process.env.PORT || 5000);
+
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    console.error('PORT must be a number between 1 and 65535.');
     process.exit(1);
 }
 ///start server
