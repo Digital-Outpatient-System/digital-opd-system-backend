@@ -1,49 +1,49 @@
 require('dotenv').config();
 const app = require('./app');
-const port = Number(process.env.PORT || 5000);
 const db = require('./config/db');
+const port = Number(process.env.PORT || 5000);
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
     console.error('PORT must be a number between 1 and 65535.');
     process.exit(1);
 }
-///start server
+
 const server = app.listen(port, () => {
-    console.log(`Server is running on port https://localhost:${port}`);
+    console.log(`Server is running at http://localhost:${port}`);
 });
 
-//handle start error for ports
-server.on('error', (err) => {
-    console.error(`Error starting server: ${err.message}`);
+server.on('error', (error) => {
+    console.error(`Error starting server: ${error.message}`);
     process.exit(1);
 });
 
 let isShuttingDown = false;
-function shutdown(signal){
-    if (ShuttingDown) return;
+
+function shutdown(signal) {
+    if (isShuttingDown) return;
+
     isShuttingDown = true;
     console.log(`Received ${signal}. Shutting down server`);
-    const timeout = setTimeout(()=>{
-        console.error("Shutdown time out");
+    const timeout = setTimeout(() => {
+        console.error('Shutdown timed out');
         process.exit(1);
-
-    },1000);
+    }, 10_000);
     timeout.unref();
-    server.close(async (error)=>{
-        try{
-            if(error) throw error;
-            await db.close();
-            console.log("Server shutdown complete");
-            process.exitCode = 0 ;
-        } catch (error) {
-            console.error("Error during server shutdown:", shutdownError.code || shutdownError.name);
-            process.exitCode = 1;
 
-        }finally{
+    server.close(async (closeError) => {
+        try {
+            if (closeError) throw closeError;
+            await db.close();
+            console.log('Server shutdown complete');
+            process.exitCode = 0;
+        } catch (error) {
+            console.error('Error during server shutdown:', error.code || error.name);
+            process.exitCode = 1;
+        } finally {
             clearTimeout(timeout);
         }
     });
 }
 
-process.on('SIGINT',()=>shutdown('SIGINT'));
-process.on('SIGTERM',()=>shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
