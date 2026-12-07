@@ -1,25 +1,27 @@
-// Database connection configuration file and supabase and postgresql pool setup
-require('dotenv').config();
-const {Pool, Query} = require('pg');
+const { Pool } = require('pg');
+
+const connectionString = process.env.DATABASE_URL;
+
+if (!connectionString) {
+    throw new Error('DATABASE_URL is missing from .env');
+}
 
 const pool = new Pool({
-    connectionString: process.env.DATABASE_URL,
-    ssl:{
-        rejectUnauthorized:false //for secure cloud connection
-    }
+    connectionString,
+    connectionTimeoutMillis: 5000,
+    statement_timeout: 5000,
 });
 
-//test connection with db when server starts
-pool.connect((err,client,release)=>{
-    if(err){
-        console.error("Database connection failed",err.stack);
-    }
-    else{
-        console.log("Database successfully connection to Belihuloya cloud database");
-        release();
-    }
+pool.on('error', (error) => {
+    console.error('Unexpected PostgreSQL pool error:', error.code || error.name);
 });
 
-module.exports = {
-    query: (text,params) => pool.query(text,params)
-};
+function query(sql, params) {
+    return pool.query(sql, params);
+}
+
+function close() {
+    return pool.end();
+}
+
+module.exports = { query, close };

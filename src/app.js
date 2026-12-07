@@ -1,45 +1,82 @@
-const express = require("express");
-const cors = require("cors");
+const express = require('express');
+const cors = require('cors');
+const db = require('./config/db');
 
+// Create the Express app.
 const app = express();
 
-//create for get reuest from frontend
-app.use(
-    cors({
-        origin: process.env.FRONTEND_URL || "http://localhost:5173",
-    })
-);
+// Allow requests from the frontend.
+app.use(cors({
+    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+}));
 
-//read json boides with file size limit and check backend server is running or not
-app.use(express.json({limit: '1mb'}));
-app.get('/api/health',(req,res)=>{
-    res.status(200).json({message: "Backend server is running",
+// Read JSON request bodies up to 1 MB.
+app.use(express.json({ limit: '1mb' }));
+
+// Check whether the backend server is running.
+app.get('/api/health', (req, res) => {
+    res.status(200).json({
         success: true,
+        message: 'Backend server is running',
     });
 });
 
-//route handlers for unknown routes
-app.use((req,res)=>{
+// Run a small query to check whether PostgreSQL responds.
+app.get('/api/ready', async (req, res) => {
+    try {
+        await db.query('SELECT 1');
+
+        return res.status(200).json({
+            success: true,
+            message: 'OPD backend can reach PostgreSQL',
+        });
+    } catch (error) {
+        console.error('Database check failed:', error.code || error.name);
+
+        return res.status(503).json({
+            success: false,
+            message: 'Database is unavailable',
+        });
+    }
+});
+
+// Return 404 for unknown routes. Add new API routes above this.
+app.use((req, res) => {
     res.status(404).json({
-        message: "Route not found",
         success: false,
+        message: 'Route not found',
     });
 });
 
-app.use((err,req,res,next)=>{
-    console.error(err);
-    const statusCode = Number.isInteger(err.status) && 
-        err.status >= 400 && 
-        err.status < 500 
-        ? err.status : 500;
+// Handle errors from routes and middleware.
+app.use((err, req, res, next) => {
+    // Let Express finish handling the error if a response has started.
+    if (res.headersSent) {
+        return next(err);
+    }
 
-    const message = err.type === "entity.parse.failed" ? "Invalid JSON request body" : 
-    err.type === "entity.too.large" ? "Request body is too large" : statusCode === 500 ? "Internal server error" : 'Invalid request'; 
+    console.error('Request failed:', err.type || err.name);
 
-    res.status(statusCode).json({
-        message: message,
-        success: false,
-    });
+    // Use the request error status when available. Otherwise, return 500.
+    const statusCode = Number.isInteger(err.status)
+        && err.status >= 400
+        && err.status < 500
+        ? err.status
+        : 500;
+
+    let message = statusCode === 500
+        ? 'Internal server error'
+        : 'Invalid request';
+
+    // Give clear messages for common JSON body errors.
+    if (err.type === 'entity.parse.failed') {
+        message = 'Invalid JSON request body';
+    } else if (err.type === 'entity.too.large') {
+        message = 'Request body is too large';
+    }
+
+    res.status(statusCode).json({ success: false, message });
 });
 
+// Export the app so server.js can start it.
 module.exports = app;
