@@ -12,3 +12,9 @@ pnpm-debug.log*
 .DS_Store
 .idea/
 .vscode/
+graphify-out/
+.claude/settings.local.json
+.claude/worktrees/
+.aider.chat.history.md
+.aider.input.history
+.aider.tags.cache*/
